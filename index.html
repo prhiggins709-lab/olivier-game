@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>НАРЕЗКА ОЛИВЬЕ в сказках!</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #0d111a; color: #f2f4f8;
+      font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+
+    /* Эффект старого CRT-экрана */
+    .crt::after {
+      content: "";
+      position: fixed; inset: 0; pointer-events: none; z-index: 999;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.02) 0px,
+        rgba(255,255,255,0.02) 2px,
+        rgba(0,0,0,0.06) 3px,
+        rgba(0,0,0,0.06) 4px
+      );
+    }
+
+    /* Общие PS2-рамки */
+    .ps2-panel {
+      background: linear-gradient(180deg, rgba(28,39,58,0.92), rgba(14,20,32,0.95));
+      border: 2px solid #8ea3c1;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 0 rgba(0,0,0,0.6), 0 6px 18px rgba(0,0,0,0.65);
+      border-radius: 6px;
+    }
+
+    .ps2-btn {
+      background: linear-gradient(180deg, #3c5377, #1f2e47);
+      border: 2px solid #a9bedb;
+      color: #fff;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 10px 12px;
+      border-radius: 5px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 3px 0 #0c121d;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+    .ps2-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #0c121d; }
+    .ps2-btn-gold {
+      background: linear-gradient(180deg, #d8a645, #8e5f14);
+      border-color: #ffe39a;
+      color: #1c1204;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.35);
+    }
+
+    .screen {
+      display: none; position: fixed; inset: 0; width: 100%; height: 100%;
+      flex-direction: column;
+    }
+    .screen.active { display: flex; }
+
+    /* ===== ЭКРАН ВЫБОРА ПЕРСОНАЖА ===== */
+    #select-screen {
+      background:
+        linear-gradient(180deg, rgba(10,14,22,0.72), rgba(10,14,22,0.88)),
+        url('bg.jpg.jpeg') center/cover no-repeat;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .title-wrap { text-align: center; }
+    .game-title {
+      margin: 0;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #ffcf66;
+      text-shadow: 0 2px 0 #7a4b00, 0 4px 10px rgba(0,0,0,0.9);
+    }
+    .game-subtitle {
+      margin: 2px 0 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffe9b3;
+      text-shadow: 0 2px 4px #000;
+    }
+
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 390px;
+    }
+
+    .char-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .char-card:active { transform: scale(0.96); }
+    .char-card.locked { filter: grayscale(0.85) brightness(0.75); }
+
+    .portrait-box {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      border: 2px solid #7f95b5;
+      border-radius: 4px;
+      background: #0d121c;
+    }
+    .portrait-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .char-name {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      color: #eef3ff;
+      text-shadow: 0 1px 2px #000;
+    }
+    .lock-badge {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(15,15,20,0.85);
+      border: 1px solid #ffcf66;
+      color: #ffcf66;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 5px;
+      border-radius: 3px;
+    }
+
+    /* ===== ИГРОВОЙ ЭКРАН ===== */
+    #game-screen {
+      background: url('bg.jpg.jpeg') center/cover no-repeat;
+      position: relative;
+    }
+
+    /* Верхняя панель */
+    .hud-top {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 10px 12px 0;
+      gap: 8px;
+    }
+    .hud-title {
+      font-size: 17px;
+      font-weight: 900;
+      color: #ffcf66;
+      text-shadow: 0 2px 0 #5f3a00, 0 3px 6px rgba(0,0,0,0.9);
+      line-height: 1.05;
+    }
+    .hud-title small {
+      display: block;
+      font-size: 11px;
+      color: #ffeab5;
+    }
+    .timer-box {
+      padding: 5px 10px;
+      text-align: center;
+      min-width: 118px;
+    }
+    .timer-label { font-size: 9px; color: #b9cbe6; font-weight: 700; letter-spacing: 0.4px; }
+    .timer-val { font-size: 20px; font-weight: 900; color: #ffcf66; text-shadow: 0 1px 3px #000; }
+    .timer-val.danger { color: #ff5b5b; animation: pulse 0.5s infinite alternate; }
+
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+    /* Блок выборов ВЫШЕ доски */
+    #choice-box {
+      display: none;
+      position: absolute;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92%, 380px);
+      z-index: 50;
+      padding: 10px;
+      gap: 7px;
+      flex-direction: column;
+    }
+    #choice-box.active { display: flex; }
+    .choice-q {
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      color: #fff;
+      text-shadow: 0 1px 2px #000;
+      margin-bottom: 2px;
+    }
+    .choice-btn { font-size: 12px; padding: 8px 10px; }
+
+    /* Персонаж слева по пояс */
+    .hero-stage {
+      position: absolute;
+      left: -8px;
+      bottom: 84px;
+      width: 44%;
+      max-width: 185px;
+      height: 50%;
+      z-index: 12;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+    }
+    .hero-stage img {
+      width: 100%;
+      height: auto;
+      max-height: 100%;
+      object-fit: contain;
+      object-position: bottom left;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.85));
+      transition: transform 0.1s;
+    }
+    .hero-stage img.chop-bounce { transform: translateY(4px) rotate(1.5deg); }
+
+    /* Реплика персонажа */
+    #hero-bubble {
+      position: absolute;
+      left: 10px;
+      bottom: 52%;
+      max-width: 170px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #161c26;
+      background: #f5f7fa;
+      border: 2px solid #2b384e;
+      border-radius: 8px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.6);
+      z-index: 25
